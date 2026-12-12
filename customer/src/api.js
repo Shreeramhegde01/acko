@@ -36,6 +36,14 @@ export const api = {
     if (!res.ok) throw new Error(`photo upload failed (${res.status})`)
     return res.json()
   },
+  uploadDocument: async (id, docType, files) => {
+    const fd = new FormData()
+    fd.append('doc_type', docType)
+    for (const f of files) fd.append('files', f, f.name)
+    const res = await fetch(`/api/claims/${encodeURIComponent(id)}/document-files`, { method: 'POST', body: fd })
+    if (!res.ok) throw new Error(`document upload failed (${res.status})`)
+    return res.json()
+  },
   ncbDecision: (id, proceed) =>
     req(`/api/claims/${encodeURIComponent(id)}/ncb-decision`, { method: 'POST', body: JSON.stringify({ proceed }) }),
 }

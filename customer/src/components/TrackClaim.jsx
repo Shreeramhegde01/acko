@@ -70,6 +70,19 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
     }
   }
 
+  const uploadDoc = async (doc, files) => {
+    if (!files.length) return
+    setMarking(doc)
+    try {
+      await api.uploadDocument(claim.claim_id, doc, files)
+      load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setMarking(null)
+    }
+  }
+
   const ncbDecide = async (proceed) => {
     try {
       await api.ncbDecision(claim.claim_id, proceed)
@@ -165,14 +178,29 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
                 {d === 'PHOTOS' ? (
                   <span className="done-note">upload below 👇</span>
                 ) : (
-                  <button type="button" className="btn btn-ghost"
-                    disabled={marking === d} onClick={() => markDoc(d)}>
-                    {marking === d ? 'Sending…' : 'I have it — send it now'}
-                  </button>
+                  <>
+                    <label className={`btn btn-ghost ${marking === d ? 'muted' : ''}`}
+                      style={{ cursor: 'pointer', margin: 0 }}>
+                      <input type="file" accept="image/*,.pdf" multiple style={{ display: 'none' }}
+                        onChange={(e) => uploadDoc(d, [...e.target.files])} />
+                      {marking === d ? 'Uploading…' : '📎 Upload it (photo or PDF)'}
+                    </label>
+                    <button type="button" className="btn btn-quiet" style={{ margin: 0 }}
+                      disabled={marking === d} onClick={() => markDoc(d)}
+                      title="For documents handed over physically or sent another way">
+                      handed over already
+                    </button>
+                  </>
                 )}
               </div>
             ))}
           </div>
+          {missing.includes('REPAIR_ESTIMATE') && (
+            <div className="muted" style={{ marginTop: 8 }}>
+              Ask your garage for the written, itemised estimate and upload it — we check
+              your payout against it, so it protects you too.
+            </div>
+          )}
           {missing.includes('PHOTOS') && (
             <label className={`photo-drop ${uploading ? 'has' : ''}`}>
               <input type="file" accept="image/*" multiple style={{ display: 'none' }}
@@ -183,6 +211,17 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
           <div className="muted" style={{ marginTop: 10 }}>
             Don't have one yet? Send it whenever you do — we'll remind you before the claim closes.
           </div>
+          {(claim.document_files || []).length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div className="sub" style={{ marginBottom: 4 }}>Documents you've uploaded:</div>
+              {(claim.document_files || []).map((f) => (
+                <a key={f.id} className="muted" href={f.url} target="_blank" rel="noreferrer"
+                  style={{ display: 'inline-block', marginRight: 10, fontSize: 13.5 }}>
+                  📎 {DOC_LABELS[f.doc_type] || f.doc_type} ({f.filename.slice(0, 8)}…)
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -211,6 +250,7 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
                   {e.action === 'status_changed' && `Moved to ${e.to_status}`}
                   {e.action === 're-triaged' && 'Automatically re-checked'}
                   {e.action === 'documents_added' && 'Documents received'}
+                  {e.action === 'document_uploaded' && 'Document uploaded'}
                   {e.action === 'photos_uploaded' && 'Photos received'}
                   {e.action === 'sla' && 'Scheduled check ran'}
                   {e.action === 'customer_withdrew' && 'You withdrew the claim'}

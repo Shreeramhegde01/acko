@@ -276,7 +276,11 @@ export default function FileClaim({ policy, onDone, onCancel }) {
       {step === 4 && (
         <div className="card">
           <h2>Documents & photos</h2>
-          <p className="sub">Tick what you already have. Missing items can be added later — we'll remind you.</p>
+          <p className="sub">
+            Tick what you already have. After filing, upload the actual documents (photo or
+            PDF) from your claim page — for the repair estimate, ask the garage for its
+            written quote; ops checks your payout against it.
+          </p>
           <div className="checklist">
             {docList.map((d) => (
               <label key={d} className={`check-item ${form.documents.includes(d) ? 'on' : ''}`}>

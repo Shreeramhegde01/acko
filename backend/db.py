@@ -74,6 +74,14 @@ CREATE TABLE IF NOT EXISTS photos (
     uploaded_at TEXT,
     size        INTEGER
 );
+CREATE TABLE IF NOT EXISTS document_files (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id    TEXT,
+    doc_type    TEXT,
+    filename    TEXT,
+    uploaded_at TEXT,
+    size        INTEGER
+);
 """
 
 
@@ -107,7 +115,7 @@ def reset_db():
     init_db()
     seed = json.load(open(DATA / "seed_claims.json"))["claims"]
     with connect() as conn:
-        for table in ("claims", "claim_events", "outbox", "photos"):
+        for table in ("claims", "claim_events", "outbox", "photos", "document_files"):
             conn.execute(f"DELETE FROM {table}")
         for c in seed:
             conn.execute("INSERT INTO claims (claim_id) VALUES (?)", (c["claim_id"],))
@@ -275,6 +283,23 @@ def list_photos(claim_id):
     with connect() as conn:
         rows = conn.execute(
             "SELECT * FROM photos WHERE claim_id = ? ORDER BY id", (claim_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def add_document_file(claim_id, doc_type, filename, size, ts=None):
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO document_files (claim_id, doc_type, filename, uploaded_at, size) "
+            "VALUES (?,?,?,?,?)",
+            (claim_id, doc_type, filename, ts or now_iso(), size),
+        )
+
+
+def list_document_files(claim_id):
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM document_files WHERE claim_id = ? ORDER BY id",
+            (claim_id,)).fetchall()
     return [dict(r) for r in rows]
 
 

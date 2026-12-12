@@ -42,6 +42,7 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
   const t = claim.triage || {}
   const missing = claim.missing_documents || []
   const submitted = claim.documents_submitted || []
+  const docFiles = claim.document_files || []
   const allDocs = [...new Set([...submitted, ...missing,
     ...({ accident: ['RC', 'DRIVING_LICENCE', 'REPAIR_ESTIMATE', 'PHOTOS'],
           theft: ['RC', 'DRIVING_LICENCE', 'FIR', 'BOTH_KEYS'],
@@ -171,10 +172,28 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
               {allDocs.length === 0 && <div className="empty" style={{ padding: 12 }}>None expected for this claim type.</div>}
               {allDocs.map((d) => {
                 const miss = missing.includes(d)
+                const files = docFiles.filter((f) => f.doc_type === d)
                 return (
-                  <div key={d} className={`doc-row ${miss ? 'missing' : ''}`}>
-                    <span>{miss ? '⚠️' : '✓'}</span> {DOC_LABELS[d] || d}
-                    <span className="st">{miss ? 'MISSING' : 'received'}</span>
+                  <div key={d}>
+                    <div className={`doc-row ${miss ? 'missing' : ''}`}>
+                      <span>{miss ? '⚠️' : '✓'}</span> {DOC_LABELS[d] || d}
+                      <span className="st">
+                        {miss ? 'MISSING'
+                          : files.length ? `${files.length} file${files.length > 1 ? 's' : ''} uploaded`
+                          : 'received — no file attached'}
+                      </span>
+                    </div>
+                    {files.map((f) => (
+                      <a key={f.id} className="doc-file-link" href={f.url} target="_blank" rel="noreferrer">
+                        📎 {f.filename}
+                      </a>
+                    ))}
+                    {!miss && d === 'REPAIR_ESTIMATE' && files.length === 0 && (
+                      <div className="doc-file-link" style={{ opacity: 0.75 }}>
+                        ⚠ no written estimate on file — ask the customer to upload the garage's
+                        itemised quote before approving a reimbursement.
+                      </div>
+                    )}
                   </div>
                 )
               })}

@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -74,6 +74,10 @@ def claim_view(c: dict) -> dict:
     view["photos"] = [
         {**p, "url": f"/uploads/{c['claim_id']}/{p['filename']}"}
         for p in db.list_photos(c["claim_id"])
+    ]
+    view["document_files"] = [
+        {**f, "url": f"/uploads/{c['claim_id']}/{f['filename']}"}
+        for f in db.list_document_files(c["claim_id"])
     ]
     return view
 
@@ -288,6 +292,40 @@ async def upload_photos(claim_id: str, files: list[UploadFile] = File(...)):
         db.update_claim(claim_id, documents_submitted=submitted)
     # DOCS_PENDING: new docs may change the triage. AUTO_CLOSED: re-opens the
     # claim, as the AUTO_CLOSED message promises.
+    if c["status"] in ("DOCS_PENDING", "AUTO_CLOSED"):
+        c = db.get_claim(claim_id)
+        retriage(c, actor="engine", action="re-triaged after documents")
+    return claim_view(db.get_claim(claim_id))
+
+
+@app.post("/api/claims/{claim_id}/document-files")
+async def upload_document_files(claim_id: str, files: list[UploadFile] = File(...),
+                                doc_type: str = Form(...)):
+    """Upload the actual document files (photo/PDF of the garage estimate, RC,
+    FIR…). Marks the document received, shows up for ops as verification
+    evidence, and re-triages like any other document arrival."""
+    if doc_type not in ("RC", "DRIVING_LICENCE", "REPAIR_ESTIMATE", "FIR",
+                        "BOTH_KEYS"):
+        raise HTTPException(400, f"Unknown document type {doc_type!r}.")
+    c = db.get_claim(claim_id)
+    if not c:
+        raise HTTPException(404, f"No claim {claim_id}.")
+    folder = UPLOAD_DIR / claim_id
+    folder.mkdir(parents=True, exist_ok=True)
+    saved = []
+    for f in files:
+        suffix = Path(f.filename or "doc.pdf").suffix or ".pdf"
+        name = f"{uuid.uuid4().hex[:12]}{suffix}"
+        data = await f.read()
+        (folder / name).write_bytes(data)
+        db.add_document_file(claim_id, doc_type, name, len(data))
+        saved.append(name)
+    db.add_event(claim_id, "customer", "document_uploaded", c["status"], c["status"],
+                 f"{doc_type}: {len(saved)} file(s)")
+    submitted = list(c.get("documents_submitted") or [])
+    if doc_type not in submitted:
+        submitted.append(doc_type)
+        db.update_claim(claim_id, documents_submitted=submitted)
     if c["status"] in ("DOCS_PENDING", "AUTO_CLOSED"):
         c = db.get_claim(claim_id)
         retriage(c, actor="engine", action="re-triaged after documents")

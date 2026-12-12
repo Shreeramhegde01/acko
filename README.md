@@ -7,7 +7,8 @@ flags, and runs SLA jobs. Built for the ACKO AI-led Buildathon (Levels 1 + 2).
 - **Customer app** → http://localhost:3000 — find a policy by policy **or** registration
   number, file a claim in a 5-step wizard (the garage writes the estimate, the customer
   types it in line by line), see the exact payout math, send missing documents with one
-  tap (or upload photos), and decide on the NCB advisory.
+  tap — for the repair estimate, upload the garage's written quote (photo or PDF) so
+  ops can verify against it — and decide on the NCB advisory.
 - **Ops app** → http://localhost:3001 — live filterable queue with SLA risk, claim
   detail with the engine's decision and reasoning, document/photo handling,
   status changes with a confirm-before-reject modal, full audit trail and outbox.
@@ -132,14 +133,18 @@ estimate. Verification is layered:
    garage, not the customer. Anything high-value, a theft, a total-loss candidate, late,
    early, duplicate or non-network goes to MANUAL_REVIEW / SENIOR_REVIEW — a claims
    officer looks at it before approval.
-2. **The ops officer is the verifier.** The claim detail shows the customer's estimate
-   lines flagged as *self-reported*, next to the damage photos (the surveyor evidence)
-   and the garage's cashless status. The officer checks the quote against the invoice
-   and photos, then approves — optionally setting a **final approved amount** that
-   overrides the engine's estimate (the audit trail records the note).
+2. **The ops officer is the verifier — with the actual documents in front of them.**
+   Customers upload the real files (photo or PDF) for every required document, above
+   all the **garage's written, itemised estimate**; ops sees the customer's estimate
+   lines flagged as *self-reported* beside the uploaded estimate document and the
+   damage photos (the surveyor evidence), with a warning when a repair estimate has no
+   file attached. The officer checks the quote against the invoice and photos, then
+   approves — optionally setting a **final approved amount** that overrides the
+   engine's estimate (the audit trail records the note).
 3. **Network garages bill us directly.** For cashless repairs the garage's own invoice
    is the source of truth — the customer's typed estimate can't inflate a payment it
-   never receives.
+   never receives. For reimbursement (non-network), the uploaded garage estimate and
+   invoice are what the officer verifies against before paying.
 
 So: the customer provides the estimate, the engine estimates from it, the claims
 officer verifies it against garage evidence and sets the final number, and every step
@@ -154,7 +159,7 @@ in the buildathon rules — field names are never renamed.
 ### Contract endpoints
 
 #### `POST /api/admin/reset`
-Wipes all claims, events, outbox rows and photos; restores the seed claims from
+Wipes all claims, events, outbox rows, photos and uploaded documents; restores the seed claims from
 `data/seed_claims.json`. Judges call this before each test claim.
 ```json
 { "ok": true }
@@ -221,6 +226,7 @@ Response — the actions the job took at that instant:
 | `GET /api/claims` | All claims (queue). Filters: `status`, `policy_no`, `flag` |
 | `GET /api/claims/{claim_id}` | Full claim view: claim + triage + policy + garage + events + outbox + photos |
 | `POST /api/claims/{claim_id}/documents` | `{ "documents": ["FIR"] }` — marks received, re-triages |
+| `POST /api/claims/{claim_id}/document-files` | Multipart `doc_type` + `files` — stores the actual document (photo/PDF) under `uploads/`, marks it received, re-triages; ops sees the files |
 | `POST /api/claims/{claim_id}/photos` | Multipart `files` — stores under `uploads/`, counts as PHOTOS doc, re-triages |
 | `POST /api/claims/{claim_id}/ncb-decision` | `{ "proceed": true\|false }` — continue claiming, or withdraw and keep NCB |
 | `POST /api/claims/{claim_id}/status` | Ops status change: `{ status, note, actor, approved_amount_inr?, confirm? }`. `confirm: true` is required for `REJECTED` |
