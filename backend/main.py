@@ -247,7 +247,10 @@ def add_documents(claim_id: str, body: dict):
     db.update_claim(claim_id, documents_submitted=submitted)
     db.add_event(claim_id, "customer", "documents_added", c["status"], c["status"],
                  ", ".join(added) or None)
-    if c["status"] == "DOCS_PENDING":
+    # DOCS_PENDING: new docs may change the triage. AUTO_CLOSED: the customer
+    # was promised they can re-open "anytime with the documents" — uploading
+    # re-triages and resumes the claim.
+    if c["status"] in ("DOCS_PENDING", "AUTO_CLOSED"):
         c["documents_submitted"] = submitted
         retriage(c, actor="engine", action="re-triaged after documents")
     return db.get_claim(claim_id) and claim_view(db.get_claim(claim_id))
@@ -278,7 +281,9 @@ async def upload_photos(claim_id: str, files: list[UploadFile] = File(...)):
     if "PHOTOS" not in submitted and saved:
         submitted.append("PHOTOS")
         db.update_claim(claim_id, documents_submitted=submitted)
-    if c["status"] == "DOCS_PENDING":
+    # DOCS_PENDING: new docs may change the triage. AUTO_CLOSED: re-opens the
+    # claim, as the AUTO_CLOSED message promises.
+    if c["status"] in ("DOCS_PENDING", "AUTO_CLOSED"):
         c = db.get_claim(claim_id)
         retriage(c, actor="engine", action="re-triaged after documents")
     return claim_view(db.get_claim(claim_id))
@@ -297,14 +302,21 @@ def ncb_decision(claim_id: str, body: dict):
         result = retriage(c, actor="customer",
                           action="customer chose to claim despite NCB advisory")
         return claim_view(db.get_claim(claim_id))
-    db.update_claim(claim_id, status="REJECTED", status_updated_at=db.now_iso())
+    # PO-confirmed flow (12 Dec): a customer's own withdrawal is never stamped
+    # REJECTED — that reads as a denial on their record. It closes softly as
+    # AUTO_CLOSED, NCB intact, and re-opens automatically if they upload
+    # documents later. The claim is still never paid without valid documents
+    # (R3 gates every re-triage).
+    db.update_claim(claim_id, status="AUTO_CLOSED", status_updated_at=db.now_iso())
     db.add_event(claim_id, "customer", "customer_withdrew",
-                 "CUSTOMER_CONFIRMATION_PENDING", "REJECTED",
-                 "withdrew after NCB advisory: claim not worth it")
+                 "CUSTOMER_CONFIRMATION_PENDING", "AUTO_CLOSED",
+                 "withdrew after NCB advisory: claim not worth it, NCB kept")
     db.add_outbox_rows(claim_id, [{
         "to": "customer", "template": "WITHDRAWN",
-        "message": (f"We've withdrawn claim {claim_id} as you asked. Your "
-                    "no-claim bonus stays intact for renewal."),
+        "message": (f"We've closed claim {claim_id} as you asked. Your "
+                    "no-claim bonus stays intact for renewal. Changed your "
+                    "mind? Upload the documents anytime and we'll pick it "
+                    "right back up."),
     }])
     return claim_view(db.get_claim(claim_id))
 

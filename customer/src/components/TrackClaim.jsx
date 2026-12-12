@@ -36,7 +36,7 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
 
   const { claim, policy, garage, events, outbox } = data
   const withdrew = claim.withdrawn || (events || []).some((e) => e.action === 'customer_withdrew')
-  const meta = claim.status === 'REJECTED' && withdrew
+  const meta = withdrew && (claim.status === 'REJECTED' || claim.status === 'AUTO_CLOSED')
     ? WITHDRAWN_META
     : STATUS_META[claim.status] || { customer: '' }
   const t = claim.triage || {}
@@ -119,6 +119,22 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
             <button className="btn btn-primary" onClick={() => ncbDecide(true)}>Claim it anyway</button>
             <button className="btn btn-quiet" onClick={() => ncbDecide(false)}>Withdraw, keep my NCB</button>
           </div>
+        </div>
+      )}
+
+      {/* Re-open a withdrawn claim — the promise the AUTO_CLOSED message makes */}
+      {withdrew && claim.status === 'AUTO_CLOSED' && (
+        <div className="card ncb-card">
+          <h2>Changed your mind?</h2>
+          <p className="sub">
+            Your no-claim bonus is safe. If you'd rather go ahead with this claim after
+            all, upload a document or a fresh photo and we'll pick it right back up.
+          </p>
+          <label className={`photo-drop ${uploading ? 'has' : ''}`}>
+            <input type="file" accept="image/*" multiple style={{ display: 'none' }}
+              onChange={(e) => uploadPhotos([...e.target.files])} />
+            {uploading ? 'Re-opening your claim…' : '📸 Upload a photo to re-open this claim'}
+          </label>
         </div>
       )}
 

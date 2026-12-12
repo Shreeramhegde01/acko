@@ -102,7 +102,17 @@ and change the expected answers. On-demand `run-sla` satisfies the brief.
 **Events that re-triage automatically:** document upload, photo upload (photos
 count as the PHOTOS document), NCB "claim it anyway" (re-runs with `skip_ncb`).
 Re-triage never duplicates the ACK notification and never auto-notifies on a
-rejection recommendation.
+rejection recommendation. Uploading documents to a `DOCS_PENDING` or
+`AUTO_CLOSED` claim re-triages — which is how a customer re-opens a closed
+claim, exactly as the AUTO_CLOSED message promises.
+
+**NCB decline flow (PO-confirmed, 12 Dec):** when a customer decides claiming
+isn't worth losing their no-claim bonus, the claim closes softly as
+`AUTO_CLOSED` — never `REJECTED`, which would read as a denial on their
+record. The customer keeps their NCB, nothing is paid, and they can re-open
+the claim anytime by uploading a document or photo (it re-triages). The
+engine never pays a claim with missing or invalid documents — R3 gates every
+re-triage.
 
 ## API reference
 
