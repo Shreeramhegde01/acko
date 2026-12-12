@@ -179,7 +179,7 @@ File a claim. Required: `policy_no`, `claim_type`, `incident_date`,
   "claim_type": "accident",
   "incident_date": "2026-12-10",
   "description": "Scraped against a pillar",
-  "garage_id": "G-BLR-01",
+  "garage_id": "G-01",
   "declarations": {
     "driver_had_valid_licence": true,
     "alcohol_involved": false,
@@ -238,18 +238,41 @@ Response — the actions the job took at that instant:
 
 Photos are served from `/uploads/{claim_id}/{file}`.
 
+## Suggested 5-minute demo
+
+1. **Customer** (http://localhost:3000): look up policy `MP-1006` → file an
+   accident claim at garage `G-01` with a ₹8,000 bumper → see the payout math
+   and the "is it worth it?" NCB comparison → claim it anyway.
+2. **Ops** (http://localhost:3001): the claim appears in the queue with the
+   engine's reason (R7). Open it while the customer attaches the garage's
+   written estimate in the other window — it lands live on the ops screen.
+3. **Docs loop**: file a second claim unticking documents → the customer sees
+   exactly which are missing, in plain words → attach one, watch the claim
+   re-triage itself instantly.
+4. **SLA**: in ops, run the SLA job for `2026-12-12T18:00:00` → CL-0111 gets a
+   reminder, CL-0113 auto-closes, CL-0115 breaches its 48h review SLA.
+
 ## Verification
 
 ```bash
 python backend/test_engine.py      # engine self-test: 7/7 practice claims + SLA
 python check_practice.py http://localhost:8000   # official checker, 7/7 PASS
 python verify_spec.py http://localhost:8000      # 75-check audit of every spec rule
+python verify_product.py http://localhost:8000   # 4 product E2E scenarios (below)
 ```
 
 `verify_spec.py` checks every Part A (M-1…M-9), Part B (B1–B5) and Part C rule
 against the **live** server, computing expected values from the spec formulas and
 kit data — not from the engine's code — so it's an independent audit. It files
 dozens of claims, resets to seed, and leaves the database clean when it finishes.
+
+`verify_product.py` exercises the product flows a judge would click through:
+(1) missing-document messages that name the documents in plain words and
+per-document sends that re-triage, (2) real photo/PDF uploads that ops can open
+as verification evidence, (3) the approval cap — ops can never approve more
+than min(claimed, maximum payable) — and (4) attaching files to an already
+approved claim. Each scenario resets the database first and last, so the
+database is always left at the seed data.
 
 ## Repo layout
 
@@ -270,6 +293,7 @@ ops/                  ops app (React + Vite, port 3001)
 data/                 buildathon kit: policies, garages, seed + practice claims
 check_practice.py     official practice checker
 verify_spec.py        75-check audit of every Part A/B/C rule, against the live server
+verify_product.py     product E2E: uploads, message wording, approval cap, attach-anytime
 PRODUCT_NOTE.md       product decisions
 DECISION_LOG.md       timed build decisions
 ```

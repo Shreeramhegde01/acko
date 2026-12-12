@@ -51,13 +51,18 @@ Ops — queue & decide. The single most important thing: the engine's decision +
 +----------------------------------------------------------------+
 ```
 
-## 4. My assumptions
+## 4. My assumptions — since confirmed by the PO (12 Dec)
 
 1. **"Within 3 days" (duplicate flag) means ≤ 3 days, inclusive.**
 2. **All B2 flags are computed even when R1/R2 (reject) fires** — an excluded claim reported late returns both `EXCLUSION` and `LATE_INTIMATION`.
 3. **When a customer uploads previously-missing documents, the engine re-runs triage** and notifies on the new status (no duplicate ACK).
+4. **S3 (SLA breach) re-fires on every run** while a review claim is past 48h.
+5. **R6 fires even at ₹0 payout** — if the NCB at stake exceeds a ₹0 payout, the customer still gets the advisory.
+6. **NCB decline closes softly as AUTO_CLOSED** — never REJECTED, which would read as a denial on the customer's record; the claim re-opens if they upload a document later.
 
-I've emailed the PO the full list of clarifications (duplicate window, flags-on-rejects, SLA-breach repetition, exclusion cause values, and the ₹0-payout/R6 edge case); the above are my working assumptions until the reply.
+The full clarification thread (duplicate window, flags-on-rejects, SLA-breach
+repetition, exclusion cause values, the ₹0-payout/R6 edge case, and the NCB
+decline) is logged with timestamps and reasoning in `DECISION_LOG.md`.
 
 ## 5. Plan and cuts
 
