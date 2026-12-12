@@ -12,7 +12,7 @@ const DOCS_BY_TYPE = {
   theft: ['RC', 'DRIVING_LICENCE', 'FIR', 'BOTH_KEYS'],
 }
 
-const STEPS = ['What happened', 'A few questions', 'Garage', 'Documents & photos', 'Estimate', 'Done']
+const STEPS = ['What happened', 'A few questions', 'Garage', "Garage's estimate", 'Documents & photos', 'Done']
 
 export default function FileClaim({ policy, onDone, onCancel }) {
   const [step, setStep] = useState(0)
@@ -226,54 +226,21 @@ export default function FileClaim({ policy, onDone, onCancel }) {
         </div>
       )}
 
-      {/* Step 3 — documents + photos */}
+      {/* Step 3 — the garage's estimate */}
       {step === 3 && (
         <div className="card">
-          <h2>Documents & photos</h2>
-          <p className="sub">Tick what you already have. Missing items can be added later — we'll remind you.</p>
-          <div className="checklist">
-            {docList.map((d) => (
-              <label key={d} className={`check-item ${form.documents.includes(d) ? 'on' : ''}`}>
-                <input type="checkbox" checked={form.documents.includes(d)} onChange={() => toggleDoc(d)} />
-                {DOC_LABELS[d]}
-              </label>
-            ))}
-          </div>
-          <label className={`photo-drop ${form.photos.length ? 'has' : ''}`}>
-            <input type="file" accept="image/*" multiple style={{ display: 'none' }}
-              onChange={(e) => set({ photos: [...form.photos, ...e.target.files] })} />
-            <div className="success-emoji">📸</div>
-            {form.photos.length === 0
-              ? <>Add photos of the damage — <strong>required</strong>. Tap to choose.</>
-              : <>{form.photos.length} photo{form.photos.length > 1 ? 's' : ''} attached — tap to add more</>}
-          </label>
-          {form.photos.length > 0 && (
-            <div className="photo-previews">
-              {form.photos.map((f, i) => (
-                <img key={i} src={URL.createObjectURL(f)} alt={f.name} />
-              ))}
-              <span className="count">These count as your PHOTOS document</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Step 4 — estimate */}
-      {step === 4 && (
-        <div className="card">
-          <h2>Repair estimate</h2>
+          <h2>What did the garage quote?</h2>
           {isTheft ? (
-            <>
-              <p className="sub">
-                For theft we settle your car's insured value ({inr(policy.idv_inr)}) — no
-                estimate needed. The FIR and both keys matter most.
-              </p>
-            </>
+            <p className="sub">
+              For theft there's no repair to estimate — we settle your car's insured
+              value ({inr(policy.idv_inr)}). The FIR and both keys matter most.
+            </p>
           ) : (
             <>
               <p className="sub">
-                Add what the garage quoted, line by line. Don't have it yet? File now and
-                send it later — we'll show you an estimate as soon as it's in.
+                <strong>The garage writes the estimate, you type it in.</strong> Ask your
+                garage for the itemised quote and copy it here, line by line — parts and
+                labour separately, with the part type so we can apply depreciation correctly.
               </p>
               {form.estimate.map((l, i) => (
                 <div className="est-row" key={i}>
@@ -296,7 +263,46 @@ export default function FileClaim({ policy, onDone, onCancel }) {
                   deductible decide what we pay — you'll see the exact math on the next screen.
                 </div>
               )}
+              <div className="callout" style={{ marginTop: 16 }}>
+                Don't have the quote yet? Continue anyway — file today to start the clock,
+                and add the estimate later. We'll still show you where your claim stands.
+              </div>
             </>
+          )}
+        </div>
+      )}
+
+      {/* Step 4 — documents + photos */}
+      {step === 4 && (
+        <div className="card">
+          <h2>Documents & photos</h2>
+          <p className="sub">Tick what you already have. Missing items can be added later — we'll remind you.</p>
+          <div className="checklist">
+            {docList.map((d) => (
+              <label key={d} className={`check-item ${form.documents.includes(d) ? 'on' : ''}`}>
+                <input type="checkbox" checked={form.documents.includes(d)} onChange={() => toggleDoc(d)} />
+                {DOC_LABELS[d]}
+                {d === 'REPAIR_ESTIMATE' && !isTheft && (
+                  <span className="hint"> — the quote you typed on the previous screen</span>
+                )}
+              </label>
+            ))}
+          </div>
+          <label className={`photo-drop ${form.photos.length ? 'has' : ''}`}>
+            <input type="file" accept="image/*" multiple style={{ display: 'none' }}
+              onChange={(e) => set({ photos: [...form.photos, ...e.target.files] })} />
+            <div className="success-emoji">📸</div>
+            {form.photos.length === 0
+              ? <>Add photos of the damage — <strong>required</strong>. Tap to choose.</>
+              : <>{form.photos.length} photo{form.photos.length > 1 ? 's' : ''} attached — tap to add more</>}
+          </label>
+          {form.photos.length > 0 && (
+            <div className="photo-previews">
+              {form.photos.map((f, i) => (
+                <img key={i} src={URL.createObjectURL(f)} alt={f.name} />
+              ))}
+              <span className="count">These count as your PHOTOS document</span>
+            </div>
           )}
           <div className="callout info" style={{ marginTop: 16 }}>
             Ready to file. You'll see your payout estimate and status the moment you submit —

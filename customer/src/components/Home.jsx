@@ -4,28 +4,44 @@ import { inr, dateFmt, CLAIM_TYPES } from '../format.js'
 import StatusChip from './StatusChip.jsx'
 
 export default function Home({ policy, setPolicy, onFile, onTrack, onResetPolicy }) {
-  const [policyNo, setPolicyNo] = useState('')
-  const [regNo, setRegNo] = useState('')
+  const [query, setQuery] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [claims, setClaims] = useState(null)
+  const [choices, setChoices] = useState(null)
 
   useEffect(() => {
     if (!policy) { setClaims(null); return }
     api.claimsForPolicy(policy.policy_no).then(setClaims).catch(() => setClaims([]))
   }, [policy])
 
+  const accept = (result) => {
+    if (result && Array.isArray(result.policies)) {
+      setChoices(result.policies)   // several policies — let the customer pick
+      return
+    }
+    setChoices(null)
+    setPolicy(result)
+  }
+
   const lookup = async (e) => {
     e.preventDefault()
     setError(null)
+    setChoices(null)
     setBusy(true)
+    const q = query.trim()
     try {
-      const p = await api.findPolicy(policyNo.trim(), regNo.trim())
-      setPolicy(p)
+      // Policy number first; if that finds nothing, try it as a registration number.
+      try {
+        accept(await api.findPolicy(q, ''))
+      } catch (err1) {
+        if (!String(err1.message).includes('No policy')) throw err1
+        accept(await api.findPolicy('', q))
+      }
     } catch (err) {
       setError(
         String(err.message).includes('No policy')
-          ? "We couldn't find that policy. Check the policy number and registration number."
+          ? "We couldn't find that. Try a policy number (e.g. MP-1006) or a registration number (e.g. KA-03-LM-4321)."
           : `Something went wrong: ${err.message}`,
       )
     } finally {
@@ -102,22 +118,36 @@ export default function Home({ policy, setPolicy, onFile, onTrack, onResetPolicy
       </div>
       <form className="card" onSubmit={lookup}>
         <h2>Find your policy</h2>
-        <p className="sub">Two details and we know who you are.</p>
-        <div className="card-grid">
-          <div className="field">
-            <label>Policy number</label>
-            <input type="text" value={policyNo} onChange={(e) => setPolicyNo(e.target.value)}
-              placeholder="e.g. MP-1006" autoFocus />
-          </div>
-          <div className="field">
-            <label>Registration number</label>
-            <input type="text" value={regNo} onChange={(e) => setRegNo(e.target.value)}
-              placeholder="e.g. KA-03-LM-4321" />
-          </div>
+        <p className="sub">One detail and we know who you are — policy number or registration number.</p>
+        <div className="field">
+          <label>Policy number or registration number</label>
+          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="e.g. MP-1006 or KA-03-LM-4321" autoFocus />
         </div>
+        {choices && (
+          <div className="callout info" style={{ marginTop: 4 }}>
+            <div style={{ marginBottom: 8 }}>Several policies match — pick yours:</div>
+            <div className="claim-list">
+              {choices.map((p) => (
+                <button type="button" className="claim-row" key={p.policy_no}
+                  onClick={() => accept(p)}>
+                  <div>
+                    <div className="cid">{p.vehicle.make_model}</div>
+                    <div className="meta">
+                      {p.holder_first_name} · {p.vehicle.reg_no} · policy {p.policy_no}
+                    </div>
+                  </div>
+                  <div className="right">
+                    <div className="amt">{inr(p.idv_inr)}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {error && <div className="error-box">{error}</div>}
         <div className="btn-row">
-          <button className="btn btn-primary" disabled={busy || !policyNo}>
+          <button className="btn btn-primary" disabled={busy || !query.trim()}>
             {busy ? 'Looking…' : 'Continue'}
           </button>
         </div>

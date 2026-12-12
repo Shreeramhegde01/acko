@@ -207,10 +207,15 @@ def health():
 
 @app.get("/api/policies")
 def find_policy(policy_no: str = None, reg_no: str = None):
-    p = db.get_policy(policy_no=policy_no, reg_no=reg_no)
-    if not p:
+    """Look up by policy number OR by registration number. One match returns
+    the policy object itself; several matches return {"policies": [...]} so
+    the customer can pick which one they mean."""
+    matches = db.search_policies(policy_no=policy_no, reg_no=reg_no)
+    if not matches:
         raise HTTPException(404, "No policy found for those details.")
-    return p
+    if len(matches) == 1:
+        return matches[0]
+    return {"policies": matches}
 
 
 @app.get("/api/garages")

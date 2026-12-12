@@ -279,16 +279,24 @@ def list_photos(claim_id):
 
 
 def get_policy(policy_no=None, reg_no=None):
+    matches = search_policies(policy_no=policy_no, reg_no=reg_no)
+    return matches[0] if matches else None
+
+
+def search_policies(policy_no=None, reg_no=None):
+    """All policies matching the policy number OR the registration number.
+    A registration can in principle carry more than one policy, so callers
+    get a list and can let the customer choose."""
     with connect() as conn:
         if policy_no:
-            row = conn.execute("SELECT data FROM policies WHERE policy_no = ?",
-                                (policy_no,)).fetchone()
+            rows = conn.execute("SELECT data FROM policies WHERE policy_no = ?",
+                                (policy_no,)).fetchall()
         elif reg_no:
-            row = conn.execute("SELECT data FROM policies WHERE reg_no = ?",
-                               (reg_no.upper(),)).fetchone()
+            rows = conn.execute("SELECT data FROM policies WHERE reg_no = ?",
+                               (reg_no.upper(),)).fetchall()
         else:
-            return None
-    return json.loads(row["data"]) if row else None
+            return []
+    return [json.loads(r["data"]) for r in rows]
 
 
 def list_garages():

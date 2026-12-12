@@ -4,8 +4,10 @@ A car-insurance claims product for **SureDrive** — a customer app, an ops app,
 and a deterministic rules engine that triages claims, computes payouts, raises
 flags, and runs SLA jobs. Built for the ACKO AI-led Buildathon (Levels 1 + 2).
 
-- **Customer app** → http://localhost:3000 — file a claim in a 5-step wizard, see
-  the exact payout math, upload what's missing, decide on the NCB advisory.
+- **Customer app** → http://localhost:3000 — find a policy by policy **or** registration
+  number, file a claim in a 5-step wizard (the garage writes the estimate, the customer
+  types it in line by line), see the exact payout math, upload what's missing, and
+  decide on the NCB advisory.
 - **Ops app** → http://localhost:3001 — live filterable queue with SLA risk, claim
   detail with the engine's decision and reasoning, document/photo handling,
   status changes with a confirm-before-reject modal, full audit trail and outbox.
@@ -92,12 +94,17 @@ first. `REJECTED` is only ever written by a confirmed human ops action — the
 engine can recommend a rejection, never send one.
 
 **SLA job (`POST /api/admin/run-sla` with a caller-supplied `now`):**
-S1 sends reminder 1–3 every 24h on `DOCS_PENDING`; S2 auto-closes after the 3rd
-reminder is 72h old; S3 files an `SLA_BREACH` (to the ops lead) for claims in
-review > 48h. The scheduler is **off by default** — set `ENABLE_SLA_SCHEDULE=1`
-to tick every 10 minutes. Default-off is deliberate: a background tick using real
-clock time could mutate state between a judge's `reset` and their `run-sla` call
-and change the expected answers. On-demand `run-sla` satisfies the brief.
+S1 sends a REMINDER on a `DOCS_PENDING` claim when fewer than 3 reminders were
+sent and ≥72h have passed since the last reminder (or since it entered
+`DOCS_PENDING`); S2 auto-closes a `DOCS_PENDING` claim once 3 reminders were
+sent and ≥15 days have passed since `status_updated_at`; S3 files an
+`SLA_BREACH` to the **ops lead** for `MANUAL_REVIEW`/`SENIOR_REVIEW` claims
+more than 48h old, re-firing on every run while the condition holds (the PO
+confirmed this reading). The scheduler is **off by default** — set
+`ENABLE_SLA_SCHEDULE=1` to tick every 10 minutes. Default-off is deliberate: a
+background tick using real clock time could mutate state between a judge's
+`reset` and their `run-sla` call and change the expected answers. On-demand
+`run-sla` satisfies the brief.
 
 **Events that re-triage automatically:** document upload, photo upload (photos
 count as the PHOTOS document), NCB "claim it anyway" (re-runs with `skip_ncb`).
@@ -185,7 +192,7 @@ Response — the actions the job took at that instant:
 | Method & path | Purpose |
 |---|---|
 | `GET /api/health` | Liveness + claim count |
-| `GET /api/policies?policy_no=MP-1006&reg_no=KA-03-LM-4321` | Policy lookup for the customer app |
+| `GET /api/policies?policy_no=MP-1006` (or `?reg_no=KA-03-LM-4321`) | Policy lookup for the customer app — by policy number **or** registration number. One match returns the policy object; several matches return `{"policies": [...]}` so the customer picks |
 | `GET /api/garages` | Garage list with network/cashless flag |
 | `GET /api/claims` | All claims (queue). Filters: `status`, `policy_no`, `flag` |
 | `GET /api/claims/{claim_id}` | Full claim view: claim + triage + policy + garage + events + outbox + photos |
@@ -202,7 +209,13 @@ Photos are served from `/uploads/{claim_id}/{file}`.
 ```bash
 python backend/test_engine.py      # engine self-test: 7/7 practice claims + SLA
 python check_practice.py http://localhost:8000   # official checker, 7/7 PASS
+python verify_spec.py http://localhost:8000      # 75-check audit of every spec rule
 ```
+
+`verify_spec.py` checks every Part A (M-1…M-9), Part B (B1–B5) and Part C rule
+against the **live** server, computing expected values from the spec formulas and
+kit data — not from the engine's code — so it's an independent audit. It files
+dozens of claims, resets to seed, and leaves the database clean when it finishes.
 
 ## Repo layout
 
@@ -222,6 +235,7 @@ customer/             customer app (React + Vite, port 3000)
 ops/                  ops app (React + Vite, port 3001)
 data/                 buildathon kit: policies, garages, seed + practice claims
 check_practice.py     official practice checker
+verify_spec.py        75-check audit of every Part A/B/C rule, against the live server
 PRODUCT_NOTE.md       product decisions
 DECISION_LOG.md       timed build decisions
 ```

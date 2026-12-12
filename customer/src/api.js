@@ -17,8 +17,12 @@ async function req(path, options = {}) {
 }
 
 export const api = {
-  findPolicy: (policyNo, regNo) =>
-    req(`/api/policies?policy_no=${encodeURIComponent(policyNo)}&reg_no=${encodeURIComponent(regNo)}`),
+  findPolicy: (policyNo, regNo) => {
+    const qs = new URLSearchParams()
+    if (policyNo) qs.set('policy_no', policyNo)
+    if (regNo) qs.set('reg_no', regNo)
+    return req(`/api/policies?${qs.toString()}`)
+  },
   garages: () => req('/api/garages'),
   claimsForPolicy: (policyNo) => req(`/api/claims?policy_no=${encodeURIComponent(policyNo)}`),
   claim: (id) => req(`/api/claims/${encodeURIComponent(id)}`),
