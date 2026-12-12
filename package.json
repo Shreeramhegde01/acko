@@ -1,0 +1,14 @@
+{
+  "name": "claimdesk",
+  "private": true,
+  "workspaces": [
+    "customer",
+    "ops"
+  ],
+  "scripts": {
+    "start": "run.bat",
+    "dev": "npm run dev -w customer & npm run dev -w ops",
+    "customer": "npm run dev -w customer",
+    "ops": "npm run dev -w ops"
+  }
+}

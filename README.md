@@ -1,0 +1,220 @@
+# ClaimDesk
+
+A car-insurance claims product for **SureDrive** — a customer app, an ops app,
+and a deterministic rules engine that triages claims, computes payouts, raises
+flags, and runs SLA jobs. Built for the ACKO AI-led Buildathon (Levels 1 + 2).
+
+- **Customer app** → http://localhost:3000 — file a claim in a 5-step wizard, see
+  the exact payout math, upload what's missing, decide on the NCB advisory.
+- **Ops app** → http://localhost:3001 — live filterable queue with SLA risk, claim
+  detail with the engine's decision and reasoning, document/photo handling,
+  status changes with a confirm-before-reject modal, full audit trail and outbox.
+- **Backend API** → http://localhost:8000 — FastAPI + SQLite. All triage, payout,
+  flag and SLA logic is plain, testable Python. **No LLM calls anywhere.**
+
+## Run it (3 commands)
+
+```bash
+pip install fastapi uvicorn python-multipart
+npm install
+npm run start        # backend :8000 + customer :3000 + ops :3001
+```
+
+(On Windows, `start` runs `run.bat`; elsewhere `npm run start` starts the same
+three processes. The apps stay up — press nothing.)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Level 1 [Level 1 — apps]
+        C["Customer app<br/>React · :3000"]
+        O["Ops app<br/>React · :3001"]
+    end
+
+    subgraph Backend [Backend — FastAPI · :8000]
+        API["REST API<br/>/api/claims, /api/admin/*"]
+        DB[("SQLite<br/>claimdesk.db")]
+    end
+
+    subgraph Level 2 [Level 2 — rules engine, pure Python]
+        T["triage.py<br/>R1–R8, first-match-wins"]
+        P["payout.py<br/>depreciation · zero-dep<br/>NCB · deductible · IDV"]
+        F["flags.py<br/>B2 flags · required docs"]
+        N["notifications.py<br/>B4 outbox templates"]
+        S["sla.py<br/>S1 reminder · S2 auto-close<br/>S3 SLA breach"]
+    end
+
+    C -->|file claim · upload docs/photos| API
+    O -->|queue · status changes · run SLA| API
+    API --> DB
+    API --> T --> P
+    T --> F
+    T --> N --> DB
+    S --> DB
+    T -->|triage result| DB
+```
+
+**Design rule:** the engine decides, the UI displays. Every status a customer or
+ops user sees came out of `triage.py` (or a deliberate human action, which is
+always audit-logged). Ops can override the engine, but the engine's decision and
+its reason are always visible.
+
+## Level 2 — how the engine works
+
+**Triage (R1–R8, evaluated in order, first match wins):**
+
+| Rule | Condition | Outcome |
+|------|-----------|---------|
+| R1 | Policy inactive (not started or expired at incident date) | `REJECT_RECOMMENDED` · payout ₹0 |
+| R2 | Excluded cause (mechanical/electrical breakdown, wear & tear), or licence/alcohol/commercial-use declaration fails | `REJECT_RECOMMENDED` · payout ₹0 |
+| R3 | Required documents missing | `DOCS_PENDING` |
+| R4 | Any estimate line ≥ ₹50,000 or total ≥ 80% of IDV | `MANUAL_REVIEW` |
+| R5 | HIGH_VALUE (estimate > ₹75,000) | `SENIOR_REVIEW` |
+| R6 | NCB advisory: payout < NCB value lost at renewal | `CUSTOMER_CONFIRMATION_PENDING` |
+| R7 | Payout ≤ ₹25,000 and network garage and nothing missing | `FAST_TRACK_APPROVED` |
+| R8 | Everything else | `MANUAL_REVIEW` |
+
+Even when R1/R2 fires, the B2 flags are still computed and shown (e.g. an expired
+policy claim can also be HIGH_VALUE) — the rejection doesn't hide the signals.
+
+**Payout:** per-line depreciation by part type and car age (day-anchored months),
+zero-dep add-on (2 paid claims per policy year exhaust it), ₹1,000 deductible,
+capped at IDV. Theft pays IDV − deductible − ₹1,000 theft excess. HIGH_VALUE is
+computed from the raw estimate before rule R1/R2 zeroes it. Payouts are computed
+even for `DOCS_PENDING` claims so the customer always sees the math.
+
+**Flags (B2):** EARLY_CLAIM, LATE_INTIMATION, DUPLICATE_SUSPECTED, TOTAL_LOSS_CANDIDATE,
+HIGH_VALUE, ZERO_DEP_EXHAUSTED, NCB_ADVISORY, POLICY_INACTIVE, EXCLUSION.
+
+**Notifications (B4):** written to an outbox, never actually sent. `ACK` is always
+first. `REJECTED` is only ever written by a confirmed human ops action — the
+engine can recommend a rejection, never send one.
+
+**SLA job (`POST /api/admin/run-sla` with a caller-supplied `now`):**
+S1 sends reminder 1–3 every 24h on `DOCS_PENDING`; S2 auto-closes after the 3rd
+reminder is 72h old; S3 files an `SLA_BREACH` (to the ops lead) for claims in
+review > 48h. The scheduler is **off by default** — set `ENABLE_SLA_SCHEDULE=1`
+to tick every 10 minutes. Default-off is deliberate: a background tick using real
+clock time could mutate state between a judge's `reset` and their `run-sla` call
+and change the expected answers. On-demand `run-sla` satisfies the brief.
+
+**Events that re-triage automatically:** document upload, photo upload (photos
+count as the PHOTOS document), NCB "claim it anyway" (re-runs with `skip_ncb`).
+Re-triage never duplicates the ACK notification and never auto-notifies on a
+rejection recommendation.
+
+## API reference
+
+All request/response bodies are JSON. Money is integer INR. Timestamps are
+ISO-8601 strings. The three contract endpoints below are exactly as specified
+in the buildathon rules — field names are never renamed.
+
+### Contract endpoints
+
+#### `POST /api/admin/reset`
+Wipes all claims, events, outbox rows and photos; restores the seed claims from
+`data/seed_claims.json`. Judges call this before each test claim.
+```json
+{ "ok": true }
+```
+
+#### `POST /api/claims`
+File a claim. Required: `policy_no`, `claim_type`, `incident_date`,
+`garage_id`, `declarations`. Optional: `description`, `documents_submitted`,
+`estimate` (list of `{item, part_type, amount_inr}`).
+```json
+{
+  "policy_no": "MP-1006",
+  "claim_type": "accident",
+  "incident_date": "2026-12-10",
+  "description": "Scraped against a pillar",
+  "garage_id": "G-BLR-01",
+  "declarations": {
+    "driver_had_valid_licence": true,
+    "alcohol_involved": false,
+    "commercial_use": false,
+    "cause": "collision"
+  },
+  "documents_submitted": ["RC", "DRIVING_LICENCE", "REPAIR_ESTIMATE"],
+  "estimate": [
+    { "item": "Right rear door", "part_type": "metal", "amount_inr": 15000 },
+    { "item": "Paint", "part_type": "paint", "amount_inr": 4000 }
+  ]
+}
+```
+Response (exact contract fields):
+```json
+{
+  "claim_id": "CL-0117",
+  "status": "DOCS_PENDING",
+  "flags": ["HIGH_VALUE"],
+  "estimated_payable_inr": 14000,
+  "missing_documents": ["PHOTOS"],
+  "notifications": ["ACK", "DOCS_MISSING"]
+}
+```
+
+#### `POST /api/admin/run-sla`
+```json
+{ "now": "2026-12-12T18:00:00" }
+```
+Response — the actions the job took at that instant:
+```json
+{
+  "actions": [
+    { "claim_id": "CL-0111", "action": "REMINDER_SENT" },
+    { "claim_id": "CL-0113", "action": "AUTO_CLOSED" },
+    { "claim_id": "CL-0115", "action": "SLA_BREACH" }
+  ]
+}
+```
+
+### App endpoints (used by the two frontends)
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/health` | Liveness + claim count |
+| `GET /api/policies?policy_no=MP-1006&reg_no=KA-03-LM-4321` | Policy lookup for the customer app |
+| `GET /api/garages` | Garage list with network/cashless flag |
+| `GET /api/claims` | All claims (queue). Filters: `status`, `policy_no`, `flag` |
+| `GET /api/claims/{claim_id}` | Full claim view: claim + triage + policy + garage + events + outbox + photos |
+| `POST /api/claims/{claim_id}/documents` | `{ "documents": ["FIR"] }` — marks received, re-triages |
+| `POST /api/claims/{claim_id}/photos` | Multipart `files` — stores under `uploads/`, counts as PHOTOS doc, re-triages |
+| `POST /api/claims/{claim_id}/ncb-decision` | `{ "proceed": true\|false }` — continue claiming, or withdraw and keep NCB |
+| `POST /api/claims/{claim_id}/status` | Ops status change: `{ status, note, actor, approved_amount_inr?, confirm? }`. `confirm: true` is required for `REJECTED` |
+| `GET /api/admin/outbox` | The notification outbox (`?claim_id=` to filter) |
+
+Photos are served from `/uploads/{claim_id}/{file}`.
+
+## Verification
+
+```bash
+python backend/test_engine.py      # engine self-test: 7/7 practice claims + SLA
+python check_practice.py http://localhost:8000   # official checker, 7/7 PASS
+```
+
+## Repo layout
+
+```
+backend/
+  main.py             FastAPI app — contract + app endpoints
+  db.py               SQLite schema, seed/reset, claim helpers
+  engine/
+    triage.py         R1–R8 first-match-wins
+    payout.py         depreciation / zero-dep / NCB / deductible / IDV
+    flags.py          B2 flags + B1 required docs per claim type
+    notifications.py  B4 outbox templates
+    sla.py            S1–S3 SLA job
+    policy_math.py    day-anchored car age, metal depreciation table
+  test_engine.py      engine self-test against practice_expected.json
+customer/             customer app (React + Vite, port 3000)
+ops/                  ops app (React + Vite, port 3001)
+data/                 buildathon kit: policies, garages, seed + practice claims
+check_practice.py     official practice checker
+PRODUCT_NOTE.md       product decisions
+DECISION_LOG.md       timed build decisions
+```
+
+Assumptions and edge-case readings are logged in `DECISION_LOG.md` with the
+reasoning, so a judge can see not just *what* the engine does but *why*.
