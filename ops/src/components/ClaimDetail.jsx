@@ -25,15 +25,27 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
   const [addDoc, setAddDoc] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = () => api.claim(claimId).then((d) => {
+  const load = (resetForm = true) => api.claim(claimId).then((d) => {
     setData(d)
-    setNewStatus('')
-    setNote('')
-    setAmount('')
-    setConfirmReject(false)
+    if (resetForm) {
+      setNewStatus('')
+      setNote('')
+      setAmount('')
+      setConfirmReject(false)
+    }
   }).catch((e) => setError(e.message))
 
-  useEffect(() => { load() }, [claimId])
+  // Initial load + live refresh: a customer uploading documents or photos
+  // shows up here within seconds, without the officer reloading anything.
+  // The silent poll never wipes a half-typed form.
+  useEffect(() => {
+    load()
+    const t = setInterval(
+      () => api.claim(claimId).then(setData).catch(() => {}),
+      5000,
+    )
+    return () => clearInterval(t)
+  }, [claimId])
 
   if (error) return <div className="card"><div className="error-box">{error}</div></div>
   if (!data) return <div className="card"><div className="empty">Loading…</div></div>

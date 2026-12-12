@@ -25,6 +25,15 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
 
   useEffect(() => { load() }, [load, refreshKey])
 
+  // Live: ops decisions and SLA events appear here within seconds.
+  useEffect(() => {
+    const t = setInterval(
+      () => api.claim(claimId).then(setData).catch(() => {}),
+      5000,
+    )
+    return () => clearInterval(t)
+  }, [claimId])
+
   if (error) {
     return (
       <div className="card">
