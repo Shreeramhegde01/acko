@@ -140,7 +140,10 @@ estimate. Verification is layered:
    damage photos (the surveyor evidence), with a warning when a repair estimate has no
    file attached. The officer checks the quote against the invoice and photos, then
    approves — optionally setting a **final approved amount** that overrides the
-   engine's estimate (the audit trail records the note).
+   engine's estimate, but **never above the claim's maximum payable**: the backend
+   caps approvals to the lesser of the claimed estimate and the engine's maximum,
+   and records the capping in the audit trail, so no officer can pay more than
+   the claim is worth.
 3. **Network garages bill us directly.** For cashless repairs the garage's own invoice
    is the source of truth — the customer's typed estimate can't inflate a payment it
    never receives. For reimbursement (non-network), the uploaded garage estimate and
@@ -229,7 +232,7 @@ Response — the actions the job took at that instant:
 | `POST /api/claims/{claim_id}/document-files` | Multipart `doc_type` + `files` — stores the actual document (photo/PDF) under `uploads/`, marks it received, re-triages; ops sees the files |
 | `POST /api/claims/{claim_id}/photos` | Multipart `files` — stores under `uploads/`, counts as PHOTOS doc, re-triages |
 | `POST /api/claims/{claim_id}/ncb-decision` | `{ "proceed": true\|false }` — continue claiming, or withdraw and keep NCB |
-| `POST /api/claims/{claim_id}/status` | Ops status change: `{ status, note, actor, approved_amount_inr?, confirm? }`. `confirm: true` is required for `REJECTED` |
+| `POST /api/claims/{claim_id}/status` | Ops status change: `{ status, note, actor, approved_amount_inr?, confirm? }`. `confirm: true` is required for `REJECTED`. `approved_amount_inr` is capped to the lesser of the claimed estimate and the engine's maximum payable (the capping is recorded in the audit trail) |
 | `GET /api/admin/outbox` | The notification outbox (`?claim_id=` to filter) |
 
 Photos are served from `/uploads/{claim_id}/{file}`.

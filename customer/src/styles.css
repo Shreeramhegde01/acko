@@ -180,12 +180,28 @@ input:focus, textarea:focus, select:focus { border-color: var(--brand); }
 .check-item input { accent-color: var(--brand); width: 16px; height: 16px; }
 .check-item .done-note { margin-left: auto; font-size: 12px; color: var(--brand); font-weight: 650; }
 
+/* ---------- missing documents on the claim page ---------- */
+.doc-need {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; background: #fffdf8;
+}
+.doc-need .doc-name { flex: 1; min-width: 150px; font-weight: 650; }
+.doc-need .doc-icon {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--brand-soft);
+  display: flex; align-items: center; justify-content: center; font-size: 17px;
+}
+
 /* ---------- photos ---------- */
 .photo-drop {
-  margin-top: 14px; border: 2px dashed var(--line); border-radius: 12px; padding: 18px;
+  display: block; margin-top: 14px; cursor: pointer;
+  border: 2px dashed var(--line); border-radius: 12px; padding: 16px 18px;
   text-align: center; color: var(--ink-soft); font-size: 14px;
+  transition: border-color 0.15s, background 0.15s;
 }
+.photo-drop:hover { border-color: var(--brand); color: var(--brand-deep); }
 .photo-drop.has { border-style: solid; border-color: var(--brand); background: var(--brand-soft); }
+.photo-drop .drop-icon { display: block; font-size: 22px; margin-bottom: 6px; }
 .photo-previews { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .photo-previews img {
   width: 86px; height: 86px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line);

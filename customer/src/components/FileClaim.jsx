@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import {
-  CLAIM_TYPES, DOC_LABELS, PART_TYPES, CAUSES, EXCLUDED_CAUSES,
+  CLAIM_TYPES, DOC_LABELS, PART_TYPES,
   inr, dateFmt,
 } from '../format.js'
 
@@ -10,6 +10,12 @@ const DOCS_BY_TYPE = {
   glass: ['RC', 'REPAIR_ESTIMATE'],
   flood: ['RC', 'REPAIR_ESTIMATE'],
   theft: ['RC', 'DRIVING_LICENCE', 'FIR', 'BOTH_KEYS'],
+}
+
+// The engine needs a cause for the exclusions check, but asking the customer
+// again is noise — the claim type already answers it.
+const CAUSE_BY_TYPE = {
+  accident: 'collision', glass: 'stone', flood: 'flood', theft: 'collision',
 }
 
 const STEPS = ['What happened', 'A few questions', 'Garage', "Garage's estimate", 'Documents & photos', 'Done']
@@ -41,7 +47,6 @@ export default function FileClaim({ policy, onDone, onCancel }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const type = CLAIM_TYPES.find((t) => t.id === form.claim_type)
   const isTheft = form.claim_type === 'theft'
-  const causeExcluded = EXCLUDED_CAUSES.has(form.declarations.cause)
   const docList = DOCS_BY_TYPE[form.claim_type] || []
   const today = new Date().toISOString().slice(0, 10)
 
@@ -115,7 +120,10 @@ export default function FileClaim({ policy, onDone, onCancel }) {
             {CLAIM_TYPES.map((t) => (
               <button key={t.id} type="button"
                 className={`type-card ${form.claim_type === t.id ? 'sel' : ''}`}
-                onClick={() => set({ claim_type: t.id, documents: [], estimate: [] })}>
+                onClick={() => set({
+                  claim_type: t.id, documents: [], estimate: [],
+                  declarations: { ...form.declarations, cause: CAUSE_BY_TYPE[t.id] || 'collision' },
+                })}>
                 <div className="e">{t.emoji}</div>
                 <div className="l">{t.label}</div>
                 <div className="h">{t.hint}</div>
@@ -181,20 +189,10 @@ export default function FileClaim({ policy, onDone, onCancel }) {
               ))}
             </div>
           </div>
-          <div className="field">
-            <label>What caused the damage?</label>
-            <select value={form.declarations.cause}
-              onChange={(e) => set({ declarations: { ...form.declarations, cause: e.target.value } })}>
-              {CAUSES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+          <div className="muted" style={{ marginTop: 12 }}>
+            Everything here is a declaration you sign. Anything that turns out
+            untrue voids the claim.
           </div>
-          {causeExcluded && (
-            <div className="callout">
-              Heads up: mechanical/electrical breakdown and wear-and-tear aren't covered by
-              your policy. You can still file — a claims officer will look at it — but it's
-              likely to be rejected.
-            </div>
-          )}
         </div>
       )}
 
@@ -295,10 +293,11 @@ export default function FileClaim({ policy, onDone, onCancel }) {
           <label className={`photo-drop ${form.photos.length ? 'has' : ''}`}>
             <input type="file" accept="image/*" multiple style={{ display: 'none' }}
               onChange={(e) => set({ photos: [...form.photos, ...e.target.files] })} />
-            <div className="success-emoji">📸</div>
             {form.photos.length === 0
-              ? <>Add photos of the damage — <strong>required</strong>. Tap to choose.</>
-              : <>{form.photos.length} photo{form.photos.length > 1 ? 's' : ''} attached — tap to add more</>}
+              ? <><span className="drop-icon">📸</span>
+                 Add photos of the damage — <strong>required</strong>. Tap to choose.</>
+              : <><span className="drop-icon">✅</span>
+                 {form.photos.length} photo{form.photos.length > 1 ? 's' : ''} attached — tap to add more</>}
           </label>
           {form.photos.length > 0 && (
             <div className="photo-previews">

@@ -235,7 +235,7 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
                 ))}
               </select>
               {['APPROVED', 'SETTLED'].includes(newStatus) && (
-                <input type="number" placeholder="approved ₹" value={amount}
+                <input type="number" placeholder="approved ₹" value={amount} max={t.estimated_payable_inr ?? 0}
                   onChange={(e) => setAmount(e.target.value)} style={{ maxWidth: 130 }} />
               )}
               <button className={`btn ${newStatus === 'REJECTED' ? 'btn-danger' : 'btn-primary'} btn-sm`}
@@ -246,8 +246,10 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
             </div>
             {['APPROVED', 'SETTLED'].includes(newStatus) && (
               <div className="sub" style={{ marginTop: 6 }}>
-                Engine estimate: {inr(t.estimated_payable_inr ?? 0)}. Enter the final amount
-                after verifying the garage's invoice — leave blank to pay the engine's number.
+                Engine estimate: {inr(t.estimated_payable_inr ?? 0)} — the most this claim can
+                pay. Enter the verified final amount after checking the garage's invoice
+                (higher amounts are capped to the maximum payable), or leave blank to pay the
+                engine's number.
               </div>
             )}
             <textarea placeholder="Note for the audit trail (why this decision)…" value={note}

@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend import db
-from backend.engine import notifications
+from backend.engine import flags, notifications
 from backend.engine.sla import run_sla
 from backend.engine.triage import triage
 
@@ -79,6 +79,12 @@ def claim_view(c: dict) -> dict:
         {**f, "url": f"/uploads/{c['claim_id']}/{f['filename']}"}
         for f in db.list_document_files(c["claim_id"])
     ]
+    # Seed claims predate the engine and can carry a null missing list. A claim
+    # that says "documents needed" must always name the documents (B1), so
+    # derive it live for those; freshly filed claims already store it.
+    if not view["missing_documents"] and view["status"] in ("DOCS_PENDING",
+                                                            "AUTO_CLOSED"):
+        view["missing_documents"] = flags.missing_documents(c)
     return view
 
 
@@ -386,11 +392,28 @@ def change_status(claim_id: str, body: dict):
         raise HTTPException(400, "Confirm the rejection: pass confirm=true.")
     amount = body.get("approved_amount_inr")
     fields = {"status": new_status, "status_updated_at": db.now_iso()}
+    note = body.get("note")
     if amount is not None:
-        fields["approved_amount_inr"] = int(amount)
+        amount = max(0, int(amount))
+        # Guardrail: ops can never pay more than the claim is worth — the
+        # lesser of what the customer claimed and the engine's maximum
+        # payable (which already applied depreciation, deductible and caps).
+        claimed = sum(int(l.get("amount_inr") or 0)
+                      for l in (c.get("estimate") or []))
+        max_payable = c.get("estimated_payable_inr")
+        if max_payable is not None:
+            cap = int(max_payable) if claimed <= 0 else min(int(max_payable), claimed)
+        else:
+            cap = claimed
+        if amount > cap:
+            capped = (f"approved amount capped from ₹{int(body['approved_amount_inr']):,} "
+                      f"to ₹{cap:,} — the maximum payable on this claim")
+            amount = cap
+            note = f"{note} — {capped}" if note else capped
+        fields["approved_amount_inr"] = amount
     db.update_claim(claim_id, **fields)
     db.add_event(claim_id, body.get("actor") or "ops", "status_changed",
-                 c["status"], new_status, body.get("note"))
+                 c["status"], new_status, note)
     rows = []
     if new_status in ("APPROVED", "SETTLED"):
         rows = [notifications.approved({"claim_id": claim_id},

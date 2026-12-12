@@ -159,7 +159,10 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
           <label className={`photo-drop ${uploading ? 'has' : ''}`}>
             <input type="file" accept="image/*" multiple style={{ display: 'none' }}
               onChange={(e) => uploadPhotos([...e.target.files])} />
-            {uploading ? 'Re-opening your claim…' : '📸 Upload a photo to re-open this claim'}
+            {uploading ? 'Uploading your photo…' : (
+              <><span className="drop-icon">📸</span>
+                Upload a photo to re-open this claim</>
+            )}
           </label>
         </div>
       )}
@@ -171,12 +174,11 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
           <p className="sub">Your claim re-checks itself the moment these arrive — no forms, no waiting.</p>
           <div className="checklist">
             {missing.map((d) => (
-              <div key={d} className="check-item"
-                style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span>📄</span>
-                <span style={{ flex: 1, minWidth: 140 }}>{DOC_LABELS[d] || d}</span>
+              <div key={d} className="doc-need">
+                <span className="doc-icon">📄</span>
+                <span className="doc-name">{DOC_LABELS[d] || d}</span>
                 {d === 'PHOTOS' ? (
-                  <span className="done-note">upload below 👇</span>
+                  <span className="done-note">use the photo box below 👇</span>
                 ) : (
                   <>
                     <label className={`btn btn-ghost ${marking === d ? 'muted' : ''}`}
@@ -205,7 +207,10 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
             <label className={`photo-drop ${uploading ? 'has' : ''}`}>
               <input type="file" accept="image/*" multiple style={{ display: 'none' }}
                 onChange={(e) => uploadPhotos([...e.target.files])} />
-              {uploading ? 'Uploading…' : '📸 Tap to add photos of the damage'}
+              {uploading ? 'Uploading…' : (
+                <><span className="drop-icon">📸</span>
+                  Tap to add photos of the damage — your claim re-checks itself the moment they land</>
+              )}
             </label>
           )}
           <div className="muted" style={{ marginTop: 10 }}>
