@@ -77,7 +77,7 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
 
       <div className="card" style={{ marginTop: 8 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <StatusChip status={claim.status} />
+          <StatusChip status={claim.status} withdrawn={claim.withdrew} />
           <span className="q-id">{claim.claim_id}</span>
           <span className="sub2">
             {claim.claim_type} · incident {dateFmt(claim.incident_date)} · reported {dateTimeFmt(claim.reported_at)}

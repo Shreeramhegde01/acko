@@ -70,6 +70,7 @@ def claim_view(c: dict) -> dict:
         "estimate", "status", "status_updated_at", "reminders_sent",
         "last_reminder_at", "approved_amount_inr", "estimated_payable_inr",
         "flags", "missing_documents", "triage", "ncb_confirmed")}
+    view["withdrawn"] = db.is_withdrawn(c["claim_id"])
     view["photos"] = [
         {**p, "url": f"/uploads/{c['claim_id']}/{p['filename']}"}
         for p in db.list_photos(c["claim_id"])

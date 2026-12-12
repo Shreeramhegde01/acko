@@ -76,7 +76,7 @@ export default function Home({ policy, setPolicy, onFile, onTrack, onResetPolicy
                     </div>
                   </div>
                   <div className="right">
-                    <StatusChip status={c.status} />
+                    <StatusChip status={c.status} withdrawn={c.withdrew} />
                     <div className="amt" style={{ marginTop: 4 }}>{inr(c.estimated_payable_inr)}</div>
                   </div>
                 </button>

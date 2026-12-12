@@ -62,25 +62,25 @@ its reason are always visible.
 
 ## Level 2 — how the engine works
 
-**Triage (R1–R8, evaluated in order, first match wins):**
+**Triage (B3, evaluated in order, first match wins):**
 
-| Rule | Condition | Outcome |
+| Rule | If | Then |
 |------|-----------|---------|
-| R1 | Policy inactive (not started or expired at incident date) | `REJECT_RECOMMENDED` · payout ₹0 |
-| R2 | Excluded cause (mechanical/electrical breakdown, wear & tear), or licence/alcohol/commercial-use declaration fails | `REJECT_RECOMMENDED` · payout ₹0 |
-| R3 | Required documents missing | `DOCS_PENDING` |
-| R4 | Any estimate line ≥ ₹50,000 or total ≥ 80% of IDV | `MANUAL_REVIEW` |
-| R5 | HIGH_VALUE (estimate > ₹75,000) | `SENIOR_REVIEW` |
-| R6 | NCB advisory: payout < NCB value lost at renewal | `CUSTOMER_CONFIRMATION_PENDING` |
-| R7 | Payout ≤ ₹25,000 and network garage and nothing missing | `FAST_TRACK_APPROVED` |
-| R8 | Everything else | `MANUAL_REVIEW` |
+| R1 | Policy not active on the incident date (M-7) | `REJECT_RECOMMENDED` · flag POLICY_INACTIVE · payout ₹0 |
+| R2 | Any exclusion applies (M-6) | `REJECT_RECOMMENDED` · flag EXCLUSION · payout ₹0 |
+| R3 | Any required document missing | `DOCS_PENDING`, listing exactly which |
+| R4 | Theft, or TOTAL_LOSS_CANDIDATE, or HIGH_VALUE | `SENIOR_REVIEW` |
+| R5 | EARLY_CLAIM, LATE_INTIMATION or DUPLICATE_SUSPECTED | `MANUAL_REVIEW` |
+| R6 | Payout < NCB at stake (and NCB > 0) | `CUSTOMER_CONFIRMATION_PENDING` · the customer decides |
+| R7 | Payout ≤ ₹25,000 and the garage is in the network | `FAST_TRACK_APPROVED` |
+| R8 | Anything else | `MANUAL_REVIEW` |
 
 Even when R1/R2 fires, the B2 flags are still computed and shown (e.g. an expired
 policy claim can also be HIGH_VALUE) — the rejection doesn't hide the signals.
 
 **Payout:** per-line depreciation by part type and car age (day-anchored months),
 zero-dep add-on (2 paid claims per policy year exhaust it), ₹1,000 deductible,
-capped at IDV. Theft pays IDV − deductible − ₹1,000 theft excess. HIGH_VALUE is
+capped at IDV. Theft pays IDV − the ₹1,000 deductible (M-2). HIGH_VALUE is
 computed from the raw estimate before rule R1/R2 zeroes it. Payouts are computed
 even for `DOCS_PENDING` claims so the customer always sees the math.
 

@@ -183,6 +183,19 @@ def get_claim(claim_id: str):
     return row_to_claim(row) if row else None
 
 
+def is_withdrawn(claim_id: str) -> bool:
+    """True when the customer withdrew the claim after the NCB advisory.
+
+    Such claims land in REJECTED, but they are a customer choice, not a
+    coverage decision — the UIs word them very differently.
+    """
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM claim_events WHERE claim_id = ? AND action = 'customer_withdrew' "
+            "LIMIT 1", (claim_id,)).fetchone()
+    return bool(row)
+
+
 def list_claims(status=None, policy_no=None, flag=None, sort=None):
     query = "SELECT * FROM claims"
     clauses, params = [], []
@@ -197,6 +210,8 @@ def list_claims(status=None, policy_no=None, flag=None, sort=None):
     with connect() as conn:
         rows = conn.execute(query, params).fetchall()
     claims = [row_to_claim(r) for r in rows]
+    for c in claims:
+        c["withdrawn"] = is_withdrawn(c["claim_id"])
     if flag:
         claims = [c for c in claims if flag in (c.get("flags") or [])]
     sort = sort or "newest"

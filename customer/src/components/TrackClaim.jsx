@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { inr, dateFmt, dateTimeFmt, STATUS_META, DOC_LABELS, CLAIM_TYPES } from '../format.js'
-import StatusChip from './StatusChip.jsx'
+import StatusChip, { WITHDRAWN_META } from './StatusChip.jsx'
 import PayoutBreakdown from './PayoutBreakdown.jsx'
 
 const NEXT_STEP = {
@@ -35,7 +35,10 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
   if (!data) return <div className="card"><div className="empty">Loading your claim…</div></div>
 
   const { claim, policy, garage, events, outbox } = data
-  const meta = STATUS_META[claim.status] || { customer: '' }
+  const withdrew = claim.withdrawn || (events || []).some((e) => e.action === 'customer_withdrew')
+  const meta = claim.status === 'REJECTED' && withdrew
+    ? WITHDRAWN_META
+    : STATUS_META[claim.status] || { customer: '' }
   const t = claim.triage || {}
   const missing = claim.missing_documents || []
   const ncbStake = t.ncb_at_stake_inr || 0
@@ -69,7 +72,7 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
 
       <div className="card">
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <StatusChip status={claim.status} />
+          <StatusChip status={claim.status} withdrawn={withdrew} />
           <div style={{ fontWeight: 750, fontSize: 15 }}>
             {claim.claim_id}
             <span className="muted" style={{ fontWeight: 400, marginLeft: 8 }}>

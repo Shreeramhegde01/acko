@@ -150,7 +150,7 @@ export default function App() {
                           <div className="q-id">{c.claim_id}</div>
                           <div className="sub2">{c.policy_no} · {c.claim_type} · {dateFmt(c.incident_date)}</div>
                         </td>
-                        <td><StatusChip status={c.status} />
+                        <td><StatusChip status={c.status} withdrawn={c.withdrew} />
                           {rule && <div className="muted" style={{ marginTop: 3 }}>{rule}</div>}
                         </td>
                         <td>
