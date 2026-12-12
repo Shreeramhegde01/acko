@@ -8,6 +8,12 @@ export default function PayoutCard({ claim }) {
       <h2>Payout estimate</h2>
       <div className="sub">what the engine computed, line by line</div>
       <div className="big">{inr(t.estimated_payable_inr)}</div>
+      {claim.approved_amount_inr != null && claim.approved_amount_inr !== t.estimated_payable_inr && (
+        <div className="payout-line" style={{ marginBottom: 8 }}>
+          <span className="lbl">Approved by ops (verified against garage invoice)</span>
+          <span>{inr(claim.approved_amount_inr)}</span>
+        </div>
+      )}
       <div className="payout-lines">
         {p.theft ? (
           <>

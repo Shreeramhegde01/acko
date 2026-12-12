@@ -131,18 +131,35 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
           </div>
 
           <div className="card">
-            <h2>Estimate lines</h2>
+            <h2>Customer's estimate <span className="muted" style={{ fontWeight: 400 }}>(self-reported)</span></h2>
             {claim.estimate?.length ? (
-              <div className="kv" style={{ marginTop: 8 }}>
-                {claim.estimate.map((l, i) => (
-                  <span key={i} style={{ display: 'contents' }}>
-                    <span className="k">{l.item}</span>
-                    <span className="v">{inr(l.amount_inr)} <span className="muted">({l.part_type})</span></span>
+              <>
+                <div className="kv" style={{ marginTop: 8 }}>
+                  {claim.estimate.map((l, i) => (
+                    <span key={i} style={{ display: 'contents' }}>
+                      <span className="k">{l.item}</span>
+                      <span className="v">{inr(l.amount_inr)} <span className="muted">({l.part_type})</span></span>
+                    </span>
+                  ))}
+                  <span className="k" style={{ fontWeight: 700 }}>Total quoted</span>
+                  <span className="v" style={{ fontWeight: 700 }}>
+                    {inr(claim.estimate.reduce((s, l) => s + (Number(l.amount_inr) || 0), 0))}
                   </span>
-                ))}
-              </div>
+                </div>
+                <div className="sub" style={{ marginTop: 10 }}>
+                  The engine's payout estimate trusts these lines exactly as the customer typed
+                  them. Verify against the garage's quote/invoice and the damage photos before
+                  approving — the engine only estimates, the final amount is yours.
+                  {garage?.network
+                    ? ' This is a network garage: repair is cashless, so we pay the garage directly against its own invoice.'
+                    : ' Non-network garage: the customer pays and is reimbursed, so check the invoice carefully.'}
+                </div>
+              </>
             ) : (
-              <div className="empty" style={{ padding: 14 }}>No estimate lines on this claim.</div>
+              <div className="empty" style={{ padding: 14 }}>
+                No estimate yet — the customer can file without one. Ask the garage for the
+                itemised quote before approving; nothing is payable on an empty estimate.
+              </div>
             )}
           </div>
         </div>
@@ -174,7 +191,7 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
           </div>
 
           <div className="card">
-            <h2>Damage photos ({(claim.photos || []).length})</h2>
+            <h2>Damage photos ({(claim.photos || []).length}) — verification evidence</h2>
             {(claim.photos || []).length ? (
               <div className="photo-grid">
                 {claim.photos.map((p) => (
@@ -208,6 +225,12 @@ export default function ClaimDetail({ claimId, onBack, onChanged }) {
                 Apply
               </button>
             </div>
+            {['APPROVED', 'SETTLED'].includes(newStatus) && (
+              <div className="sub" style={{ marginTop: 6 }}>
+                Engine estimate: {inr(t.estimated_payable_inr ?? 0)}. Enter the final amount
+                after verifying the garage's invoice — leave blank to pay the engine's number.
+              </div>
+            )}
             <textarea placeholder="Note for the audit trail (why this decision)…" value={note}
               onChange={(e) => setNote(e.target.value)} style={{ marginTop: 8 }} />
             {error && <div className="error-box">{error}</div>}

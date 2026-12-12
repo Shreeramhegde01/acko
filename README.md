@@ -121,6 +121,30 @@ the claim anytime by uploading a document or photo (it re-triages). The
 engine never pays a claim with missing or invalid documents — R3 gates every
 re-triage.
 
+## Who verifies the claimed amount?
+
+The repair estimate is **self-reported by the customer** — the engine treats it as an
+input and its output is labelled an *estimate* everywhere. No money moves on an
+estimate. Verification is layered:
+
+1. **The engine routes risky amounts to humans.** Small claims at network garages
+   (≤ ₹25,000) fast-track — bounded exposure, and cashless means the money goes to the
+   garage, not the customer. Anything high-value, a theft, a total-loss candidate, late,
+   early, duplicate or non-network goes to MANUAL_REVIEW / SENIOR_REVIEW — a claims
+   officer looks at it before approval.
+2. **The ops officer is the verifier.** The claim detail shows the customer's estimate
+   lines flagged as *self-reported*, next to the damage photos (the surveyor evidence)
+   and the garage's cashless status. The officer checks the quote against the invoice
+   and photos, then approves — optionally setting a **final approved amount** that
+   overrides the engine's estimate (the audit trail records the note).
+3. **Network garages bill us directly.** For cashless repairs the garage's own invoice
+   is the source of truth — the customer's typed estimate can't inflate a payment it
+   never receives.
+
+So: the customer provides the estimate, the engine estimates from it, the claims
+officer verifies it against garage evidence and sets the final number, and every step
+is in the audit trail.
+
 ## API reference
 
 All request/response bodies are JSON. Money is integer INR. Timestamps are
