@@ -6,7 +6,7 @@ import PayoutBreakdown from './PayoutBreakdown.jsx'
 
 const NEXT_STEP = {
   FAST_TRACK_APPROVED: 'Take the car to the garage — cashless repair starts right away.',
-  DOCS_PENDING: 'Open the "We still need" card below — send anything you have and your claim re-checks itself instantly.',
+  DOCS_PENDING: 'Open "Your documents" below — attach the amber ones and your claim re-checks itself instantly.',
   MANUAL_REVIEW: 'A claims officer will be in touch within 48 hours.',
   SENIOR_REVIEW: 'A senior officer reviews high-value claims like this within 48 hours.',
   CUSTOMER_CONFIRMATION_PENDING: 'Decide below whether claiming is worth it for you.',
@@ -44,6 +44,15 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
   const missing = claim.missing_documents || []
   const ncbStake = t.ncb_at_stake_inr || 0
   const photos = claim.photos || []
+  const docFiles = claim.document_files || []
+  // B1: what this claim type requires — mirror of the engine's list.
+  const EXPECTED_DOCS = {
+    accident: ['RC', 'DRIVING_LICENCE', 'REPAIR_ESTIMATE', 'PHOTOS'],
+    theft: ['RC', 'DRIVING_LICENCE', 'FIR', 'BOTH_KEYS'],
+    flood: ['RC', 'PHOTOS', 'REPAIR_ESTIMATE'],
+    glass: ['RC', 'PHOTOS', 'REPAIR_ESTIMATE'],
+  }
+  const expectedDocs = EXPECTED_DOCS[claim.claim_type] || ['RC', 'PHOTOS', 'REPAIR_ESTIMATE']
 
   const uploadPhotos = async (files) => {
     if (!files.length) return
@@ -167,43 +176,71 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
         </div>
       )}
 
-      {/* Missing documents */}
-      {missing.length > 0 && (
+      {/* Documents — always a place to attach the real files, received or not */}
+      {claim.status !== 'REJECTED' && (
         <div className="card">
-          <h2>We still need</h2>
-          <p className="sub">Your claim re-checks itself the moment these arrive — no forms, no waiting.</p>
-          <div className="checklist">
-            {missing.map((d) => (
-              <div key={d} className="doc-need">
-                <span className="doc-icon">📄</span>
-                <span className="doc-name">{DOC_LABELS[d] || d}</span>
-                {d === 'PHOTOS' ? (
-                  <span className="done-note">use the photo box below 👇</span>
-                ) : (
-                  <>
-                    <label className={`btn btn-ghost ${marking === d ? 'muted' : ''}`}
-                      style={{ cursor: 'pointer', margin: 0 }}>
-                      <input type="file" accept="image/*,.pdf" multiple style={{ display: 'none' }}
-                        onChange={(e) => uploadDoc(d, [...e.target.files])} />
-                      {marking === d ? 'Uploading…' : '📎 Upload it (photo or PDF)'}
-                    </label>
-                    <button type="button" className="btn btn-quiet" style={{ margin: 0 }}
-                      disabled={marking === d} onClick={() => markDoc(d)}
-                      title="For documents handed over physically or sent another way">
-                      handed over already
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          {missing.includes('REPAIR_ESTIMATE') && (
-            <div className="muted" style={{ marginTop: 8 }}>
-              Ask your garage for the written, itemised estimate and upload it — we check
-              your payout against it, so it protects you too.
-            </div>
+          <h2>Your documents</h2>
+          {missing.length > 0 ? (
+            <p className="sub">
+              We're still waiting for the <strong>amber</strong> ones — your claim re-checks
+              itself the moment they arrive. Attach the real files (photo or PDF): a claims
+              officer checks the garage's written estimate against your payout.
+            </p>
+          ) : (
+            <p className="sub">
+              Attach the real files (photo or PDF) for anything you ticked at filing —
+              especially the garage's written estimate; a claims officer checks it against
+              your payout.
+            </p>
           )}
-          {missing.includes('PHOTOS') && (
+          <div className="checklist">
+            {expectedDocs.map((d) => {
+              const files = docFiles.filter((f) => f.doc_type === d)
+              const isMissing = missing.includes(d)
+              return (
+                <div key={d} className={`doc-need ${isMissing ? 'need' : ''}`}>
+                  <span className="doc-icon">{isMissing ? '⚠️' : '📄'}</span>
+                  <span className="doc-name">
+                    {DOC_LABELS[d] || d}
+                    {files.length > 0 && (
+                      <span className="doc-files">
+                        {files.map((f) => (
+                          <a key={f.id} href={f.url} target="_blank" rel="noreferrer">
+                            📎 {f.filename}
+                          </a>
+                        ))}
+                      </span>
+                    )}
+                    {!isMissing && files.length === 0 && d !== 'PHOTOS' && (claim.documents_submitted || []).includes(d) && (
+                      <span className="doc-note">marked received — attach the file when you have it</span>
+                    )}
+                  </span>
+                  {d === 'PHOTOS' ? (
+                    <span className="done-note">
+                      {photos.length ? `${photos.length} photo${photos.length > 1 ? 's' : ''} in — add below 👇` : 'add below 👇'}
+                    </span>
+                  ) : (
+                    <>
+                      <label className={`btn btn-ghost ${marking === d ? 'muted' : ''}`}
+                        style={{ cursor: 'pointer', margin: 0 }}>
+                        <input type="file" accept="image/*,.pdf" multiple style={{ display: 'none' }}
+                          onChange={(e) => uploadDoc(d, [...e.target.files])} />
+                        {marking === d ? 'Uploading…' : files.length ? '📎 Attach another' : '📎 Attach file'}
+                      </label>
+                      {isMissing && (
+                        <button type="button" className="btn btn-quiet" style={{ margin: 0 }}
+                          disabled={marking === d} onClick={() => markDoc(d)}
+                          title="For documents handed over physically or sent another way">
+                          handed over already
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {expectedDocs.includes('PHOTOS') && (
             <label className={`photo-drop ${uploading ? 'has' : ''}`}>
               <input type="file" accept="image/*" multiple style={{ display: 'none' }}
                 onChange={(e) => uploadPhotos([...e.target.files])} />
@@ -213,18 +250,9 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
               )}
             </label>
           )}
-          <div className="muted" style={{ marginTop: 10 }}>
-            Don't have one yet? Send it whenever you do — we'll remind you before the claim closes.
-          </div>
-          {(claim.document_files || []).length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              <div className="sub" style={{ marginBottom: 4 }}>Documents you've uploaded:</div>
-              {(claim.document_files || []).map((f) => (
-                <a key={f.id} className="muted" href={f.url} target="_blank" rel="noreferrer"
-                  style={{ display: 'inline-block', marginRight: 10, fontSize: 13.5 }}>
-                  📎 {DOC_LABELS[f.doc_type] || f.doc_type} ({f.filename.slice(0, 8)}…)
-                </a>
-              ))}
+          {missing.length > 0 && (
+            <div className="muted" style={{ marginTop: 10 }}>
+              Don't have something yet? Attach it whenever you do — we'll remind you before the claim closes.
             </div>
           )}
         </div>

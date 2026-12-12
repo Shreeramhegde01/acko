@@ -6,9 +6,10 @@ flags, and runs SLA jobs. Built for the ACKO AI-led Buildathon (Levels 1 + 2).
 
 - **Customer app** → http://localhost:3000 — find a policy by policy **or** registration
   number, file a claim in a 5-step wizard (the garage writes the estimate, the customer
-  types it in line by line), see the exact payout math, send missing documents with one
-  tap — for the repair estimate, upload the garage's written quote (photo or PDF) so
-  ops can verify against it — and decide on the NCB advisory.
+  types it in line by line), see the exact payout math, and attach the real files for
+  any required document (photo or PDF) at any point — missing, received or already
+  approved; the garage's written estimate above all, so ops can verify against it —
+  and decide on the NCB advisory.
 - **Ops app** → http://localhost:3001 — live filterable queue with SLA risk, claim
   detail with the engine's decision and reasoning, document/photo handling,
   status changes with a confirm-before-reject modal, full audit trail and outbox.
