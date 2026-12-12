@@ -6,7 +6,7 @@ import PayoutBreakdown from './PayoutBreakdown.jsx'
 
 const NEXT_STEP = {
   FAST_TRACK_APPROVED: 'Take the car to the garage — cashless repair starts right away.',
-  DOCS_PENDING: 'Send the missing documents above and your claim moves automatically.',
+  DOCS_PENDING: 'Open the "We still need" card below — send anything you have and your claim re-checks itself instantly.',
   MANUAL_REVIEW: 'A claims officer will be in touch within 48 hours.',
   SENIOR_REVIEW: 'A senior officer reviews high-value claims like this within 48 hours.',
   CUSTOMER_CONFIRMATION_PENDING: 'Decide below whether claiming is worth it for you.',
@@ -17,6 +17,7 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [uploading, setUploading] = useState(false)
+  const [marking, setMarking] = useState(null)
 
   const load = useCallback(() => {
     api.claim(claimId).then(setData).catch((e) => setError(e.message))
@@ -54,6 +55,18 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
       setError(e.message)
     } finally {
       setUploading(false)
+    }
+  }
+
+  const markDoc = async (doc) => {
+    setMarking(doc)
+    try {
+      await api.addDocuments(claim.claim_id, [doc])
+      load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setMarking(null)
     }
   }
 
@@ -142,12 +155,21 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
       {missing.length > 0 && (
         <div className="card">
           <h2>We still need</h2>
-          <p className="sub">Your claim moves forward the moment these arrive.</p>
+          <p className="sub">Your claim re-checks itself the moment these arrive — no forms, no waiting.</p>
           <div className="checklist">
             {missing.map((d) => (
-              <div key={d} className="check-item">
-                <span>📄</span> {DOC_LABELS[d] || d}
-                {d === 'PHOTOS' && <span className="done-note">upload below</span>}
+              <div key={d} className="check-item"
+                style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span>📄</span>
+                <span style={{ flex: 1, minWidth: 140 }}>{DOC_LABELS[d] || d}</span>
+                {d === 'PHOTOS' ? (
+                  <span className="done-note">upload below 👇</span>
+                ) : (
+                  <button type="button" className="btn btn-ghost"
+                    disabled={marking === d} onClick={() => markDoc(d)}>
+                    {marking === d ? 'Sending…' : 'I have it — send it now'}
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -159,7 +181,7 @@ export default function TrackClaim({ claimId, onBack, refreshKey }) {
             </label>
           )}
           <div className="muted" style={{ marginTop: 10 }}>
-            Everything else can be handed over in the claim view or at the garage.
+            Don't have one yet? Send it whenever you do — we'll remind you before the claim closes.
           </div>
         </div>
       )}

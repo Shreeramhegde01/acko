@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { inr, dateFmt, CLAIM_TYPES } from '../format.js'
+import { inr, dateFmt, CLAIM_TYPES, DOC_LABELS } from '../format.js'
 import StatusChip from './StatusChip.jsx'
 
 export default function Home({ policy, setPolicy, onFile, onTrack, onResetPolicy }) {
@@ -88,7 +88,10 @@ export default function Home({ policy, setPolicy, onFile, onTrack, onResetPolicy
                     <div className="meta">
                       {(CLAIM_TYPES.find((t) => t.id === c.claim_type) || {}).label || c.claim_type}
                       {' '}on {dateFmt(c.incident_date)}
-                      {c.missing_documents?.length > 0 && ' · ⚠ docs needed'}
+                      {c.missing_documents?.length > 0 && (
+                        <> · needs {(DOC_LABELS[c.missing_documents[0]] || c.missing_documents[0])}
+                          {c.missing_documents.length > 1 && ` +${c.missing_documents.length - 1} more`}</>
+                      )}
                     </div>
                   </div>
                   <div className="right">

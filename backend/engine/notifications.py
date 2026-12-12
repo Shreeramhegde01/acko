@@ -22,12 +22,27 @@ def ack(claim):
     }
 
 
+DOC_LABELS = {
+    "RC": "registration certificate (RC)",
+    "DRIVING_LICENCE": "driving licence",
+    "REPAIR_ESTIMATE": "garage's repair estimate",
+    "PHOTOS": "photos of the damage",
+    "FIR": "police FIR",
+    "BOTH_KEYS": "both car keys",
+}
+
+
+def _humanize(codes):
+    return ", ".join(DOC_LABELS.get(c, c) for c in codes)
+
+
 def docs_missing(claim, missing):
     return {
         "to": "customer",
         "template": "DOCS_MISSING",
-        "message": (f"To move your claim forward we still need: "
-                    f"{', '.join(missing)}."),
+        "message": (f"To move your claim {claim.get('claim_id')} forward we still "
+                    f"need: {_humanize(missing)}. Send them from your claim page — "
+                    "we re-check your claim the moment they arrive."),
     }
 
 
@@ -50,12 +65,14 @@ def ncb_advisory(claim, payout, ncb):
     }
 
 
-def reminder(claim, count):
+def reminder(claim, count, missing=None):
+    what = f"the {_humanize(missing)}" if missing else "your documents"
     return {
         "to": "customer",
         "template": "REMINDER",
-        "message": (f"Reminder {count}/3: we're still waiting for documents "
-                    f"on claim {claim.get('claim_id')}."),
+        "message": (f"Reminder {count}/3 on claim {claim.get('claim_id')}: we're "
+                    f"still waiting for {what}. Send them from your claim page "
+                    "and we'll pick the claim right back up."),
     }
 
 

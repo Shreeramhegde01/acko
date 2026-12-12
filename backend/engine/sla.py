@@ -13,6 +13,7 @@ POST /api/admin/run-sla with a given "now".
 """
 from datetime import datetime
 
+from . import flags
 from . import notifications
 from .policy_math import parse_ts
 
@@ -62,7 +63,8 @@ def collect_updates(claim: dict, result: dict, now: datetime):
         count = int(claim.get("reminders_sent") or 0) + 1
         return {
             "updates": {"reminders_sent": count, "last_reminder_at": now.isoformat()},
-            "outbox": notifications.reminder(claim, count),
+            "outbox": notifications.reminder(
+                claim, count, missing=flags.missing_documents(claim)),
         }
     if action == "AUTO_CLOSED":
         return {
